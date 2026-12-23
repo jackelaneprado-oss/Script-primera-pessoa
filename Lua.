@@ -1,0 +1,117 @@
+# Script-primera-pessoa
+Script de primera pessoa pra o delta
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local ativo = false
+local conexao = nil
+
+-- Usa gethui() (padrão do Delta) para evitar bloqueio de interface
+local parentGui = (gethui and gethui()) or CoreGui or player:WaitForChild("PlayerGui")
+
+-- Remove versão antiga se você executar duas vezes
+if parentGui:FindFirstChild("DeltaFP_Body") then
+	parentGui.DeltaFP_Body:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DeltaFP_Body"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = parentGui
+
+local botao = Instance.new("TextButton")
+botao.Size = UDim2.new(0, 125, 0, 42)
+botao.Position = UDim2.new(0.8, 0, 0.45, 0)
+botao.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+botao.TextColor3 = Color3.fromRGB(255, 255, 255)
+botao.Font = Enum.Font.GothamBold
+botao.TextSize = 14
+botao.Text = "1ª Pessoa: OFF"
+botao.Active = true
+botao.Draggable = true
+botao.Parent = screenGui
+
+local canto = Instance.new("UICorner")
+canto.CornerRadius = UDim.new(0, 8)
+canto.Parent = botao
+
+local function ajustarCorpo(char, visivel)
+	if not char then return end
+	for _, item in ipairs(char:GetDescendants()) do
+		if item:IsA("BasePart") then
+			if item.Name == "Head" then
+				item.LocalTransparencyModifier = visivel and 1 or 0
+			else
+				item.LocalTransparencyModifier = 0
+			end
+		elseif item:IsA("Accessory") then
+			local handle = item:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				handle.LocalTransparencyModifier = visivel and 1 or 0
+			end
+		end
+	end
+end
+
+local function desativar()
+	ativo = false
+	botao.Text = "1ª Pessoa: OFF"
+	botao.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+	if conexao then
+		conexao:Disconnect()
+		conexao = nil
+	end
+	local char = player.Character
+	if char then
+		ajustarCorpo(char, false)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.CameraOffset = Vector3.new(0, 0, 0)
+		end
+	end
+	pcall(function()
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 128
+	end)
+end
+
+local function ativar()
+	ativo = true
+	botao.Text = "1ª Pessoa: ON"
+	botao.BackgroundColor3 = Color3.fromRGB(0, 160, 85)
+
+	pcall(function()
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+	end)
+
+	conexao = RunService.RenderStepped:Connect(function()
+		local char = player.Character
+		if not char then return end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+
+		hum.AutoRotate = true
+		hum.CameraOffset = Vector3.new(0, 0.15, -0.45)
+		ajustarCorpo(char, true)
+	end)
+end
+
+botao.MouseButton1Click:Connect(function()
+	if ativo then
+		desativar()
+	else
+		ativar()
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	task.wait(0.3)
+	if ativo then
+		ativar()
+	end
+end)
